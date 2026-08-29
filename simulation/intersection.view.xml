@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<viewsettings>
+    <scheme name="standard">
+        <opengl drawJunctionShape="true" drawCrossingsAndWalkingAreas="true"/>
+    </scheme>
+    <viewport zoom="350" x="150" y="150"/>
+    <delay value="50"/>
+</viewsettings>

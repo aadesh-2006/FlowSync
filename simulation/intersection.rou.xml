@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <!-- Vehicle types -->
+    <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="4.5" minGap="2.5" maxSpeed="13.89" guiShape="passenger"/>
+    <vType id="bus" accel="1.2" decel="3.5" sigma="0.5" length="11.5" minGap="3.0" maxSpeed="11.11" guiShape="bus"/>
+
+    <!-- Predefined Routes across all 4 directions (Left-Hand Traffic) -->
+    <!-- Straight routes -->
+    <route id="route_N_S" edges="N_in S_out"/>
+    <route id="route_S_N" edges="S_in N_out"/>
+    <route id="route_E_W" edges="E_in W_out"/>
+    <route id="route_W_E" edges="W_in E_out"/>
+
+    <!-- Turning routes (In LHT: Left turn is near turn, Right turn crosses traffic) -->
+    <route id="route_N_E" edges="N_in E_out"/>
+    <route id="route_S_W" edges="S_in W_out"/>
+    <route id="route_E_N" edges="E_in N_out"/>
+    <route id="route_W_S" edges="W_in S_out"/>
+    <route id="route_N_W" edges="N_in W_out"/>
+    <route id="route_S_E" edges="S_in E_out"/>
+
+    <!-- Predefined vehicle departures for visible, continuous traffic -->
+    <!-- Early batch: approaching intersection from all arms -->
+    <vehicle id="car_NS_1" type="car" route="route_N_S" depart="0.0" color="yellow"/>
+    <vehicle id="car_SN_1" type="car" route="route_S_N" depart="1.0" color="cyan"/>
+    <vehicle id="car_EW_1" type="car" route="route_E_W" depart="2.0" color="green"/>
+    <vehicle id="car_WE_1" type="car" route="route_W_E" depart="3.0" color="magenta"/>
+
+    <!-- Turning movements -->
+    <vehicle id="car_NE_1" type="car" route="route_N_E" depart="5.0" color="yellow"/>
+    <vehicle id="car_SW_1" type="car" route="route_S_W" depart="7.0" color="cyan"/>
+    <vehicle id="bus_EW_1" type="bus" route="route_E_W" depart="9.0" color="blue"/>
+
+    <!-- Secondary stream -->
+    <vehicle id="car_NS_2" type="car" route="route_N_S" depart="12.0" color="yellow"/>
+    <vehicle id="car_SN_2" type="car" route="route_S_N" depart="14.0" color="cyan"/>
+    <vehicle id="car_WN_1" type="car" route="route_W_E" depart="16.0" color="magenta"/>
+    <vehicle id="car_EN_1" type="car" route="route_E_N" depart="18.0" color="green"/>
+
+    <!-- Third stream -->
+    <vehicle id="car_NS_3" type="car" route="route_N_S" depart="22.0" color="yellow"/>
+    <vehicle id="car_SN_3" type="car" route="route_S_N" depart="25.0" color="cyan"/>
+    <vehicle id="car_EW_2" type="car" route="route_E_W" depart="28.0" color="green"/>
+    <vehicle id="car_WE_2" type="car" route="route_W_E" depart="30.0" color="magenta"/>
+    <vehicle id="bus_NS_1" type="bus" route="route_N_S" depart="33.0" color="blue"/>
+    <vehicle id="car_SE_1" type="car" route="route_S_E" depart="36.0" color="cyan"/>
+    <vehicle id="car_NW_1" type="car" route="route_N_W" depart="40.0" color="yellow"/>
+</routes>
