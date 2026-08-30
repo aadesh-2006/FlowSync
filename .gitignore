@@ -80,3 +80,13 @@ Desktop.ini
 *.sumocfg.bak
 *.xml.bak
 *.log
+
+# Machine Learning / YOLO Weights and Artifacts
+*.pt
+*.onnx
+runs/
+
+# Perception Video Datasets
+data/videos/*
+!data/videos/.gitkeep
+

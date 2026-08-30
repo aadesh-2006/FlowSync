@@ -87,35 +87,60 @@ FlowSync/
 
 ---
 
-## 5. Current Setup Status (Milestones 1 & 2B Complete)
+## 5. Current Setup Status (Milestones 1, 2B, & 3 Complete)
 
 - [x] **Milestone 1**: Repository structure organized, FastAPI entry point, health checks, and unit tests.
-- [x] **Milestone 2**: SUMO 1.27.1 + TraCI integration established.
-- [x] **India-Focused Left-Hand Traffic (LHT)**: 4-way intersection compiled with SUMO `netconvert --lefthand` and verified.
-- [x] **8 Road Arms**: Distinct incoming and outgoing segments (`N_in`, `N_out`, `S_in`, `S_out`, `E_in`, `E_out`, `W_in`, `W_out`) with 2 lanes each.
-- [x] **TraCI Simulation Layer**: Isolated in `backend/simulation/client.py` (`SUMOSimulator`) with clean lifecycle management.
-- [x] **Signal & Telemetry Control**: Verified reading active vehicle counts, querying phase state, and dynamically commanding phase changes via TraCI.
-- [x] **Automated Tests**: Unit and integration tests passing (`test_health.py` and `test_simulation.py`).
+- [x] **Milestone 2**: SUMO 1.27.1 + TraCI integration established for an 8-arm India-focused Left-Hand Traffic (LHT) simulation.
+- [x] **Milestone 3 (Perception Layer)**:
+  - **Model**: Lightweight `yolov8n.pt` initialized once on CPU, targeting `car`, `motorcycle`, `bus`, and `truck`.
+  - **Frame Sampling**: Configurable `FrameSampler` (e.g. 15 FPS source $\rightarrow$ 5 FPS target) preventing redundant frame inference.
+  - **Tracking & Identity Persistence**: Integrated ByteTrack tracking avoiding duplicate counts across consecutive frames.
+  - **Structured Telemetry**: Outputs Pydantic `TrafficObservation` contracts with zero-count guarantees when no vehicles are present.
+  - **Quality & Confidence**: Exposes min/mean/max confidence, inference latency, and effective processing FPS.
+  - **Number-Plate Decoupling**: Standalone `PlateReaderInterface` with stub implementation (no fake plate strings).
+  - **Hardware Performance**: Verified ~83.5 ms/frame (~12.0 FPS) on Intel Core i7 CPU without dedicated GPU.
+- [x] **Automated Tests**: Complete test suite passing (9 unit and integration tests across health, SUMO, and perception).
 
 ---
 
-## 6. How to Run
+## 6. Perception Architecture (Milestone 3)
+
+```text
+[ Video Stream / Image Sequence ]
+                ↓
+    [ FrameSampler (e.g. 1-in-3) ]
+                ↓
+    [ YOLOv8n Detector (Single-Instance) ]
+                ↓
+   [ ByteTrack Identity Persistence ]
+                ↓
+   [ PlateReaderInterface (Decoupled Hook) ]
+                ↓
+     [ TrafficObservation Contract ]
+ (counts, detections, confidence, FPS, health)
+```
+
+- **Simulation Scope**: FlowSync is a research prototype/simulation and has not been tested on real physical roadways.
+- **Hardware Limitations**: Inference runs in CPU mode on an Intel i7 H-series processor with Intel Iris Xe graphics. Frame sampling ensures CPU execution matches the decision engine's temporal requirements without requiring GPU hardware.
+- **Number-Plate Recognition**: Number-plate OCR is decoupled from vehicle object detection. Full alphanumeric reading requires dedicated character recognition models and localized Indian plate datasets; the pipeline provides the clean interface without inventing synthetic plates.
+
+---
+
+## 7. How to Run
+
+### Running the YOLO Perception Demo:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/perception/run_perception.py
+```
+*(Optionally provide a custom video or image via `--source path/to/video.mp4 --fps 5.0`).*
 
 ### Running the TraCI Simulation Demo:
-
-To run the simulation in headless mode:
 ```powershell
+# Headless mode:
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py
-```
 
-To run with **SUMO-GUI** visualizer enabled:
-```powershell
+# With SUMO-GUI:
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
-```
-
-### Compiling / Rebuilding the SUMO Network:
-```powershell
-& "backend\.venv\Scripts\python.exe" simulation/build_network.py
 ```
 
 ### Running the FastAPI Backend:
@@ -123,22 +148,20 @@ To run with **SUMO-GUI** visualizer enabled:
 & "backend\.venv\Scripts\python.exe" -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### Running All Tests:
+### Running All Automated Tests:
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 7. Future Milestones
+## 8. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
-3. [ ] **Milestone 3: Perception Layer & Queue Extraction**
-   - Integrate YOLO vehicle detector on simulated camera feeds.
-   - Compute lane-by-lane vehicle counts, density, and queue length.
+3. [x] **Milestone 3: Perception Layer & Vehicle Tracking**
 4. [ ] **Milestone 4: Decision Engine & Safety Validation Layer**
-   - Implement adaptive phase allocation based on real-time vehicle density.
+   - Implement adaptive phase allocation based on real-time vehicle density from perception.
    - Enforce safety rules: guaranteed minimum green, maximum green timeout, yellow/all-red intervals.
 5. [ ] **Milestone 5: React Traffic Officer Dashboard**
    - Build a real-time monitoring interface with intersection telemetry and manual override capability.

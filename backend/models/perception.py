@@ -1,0 +1,113 @@
+"""Domain contracts and Pydantic schemas for the perception layer."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+from pydantic import BaseModel, Field
+
+
+class BoundingBox(BaseModel):
+    """Bounding box coordinates in pixels [x1, y1, x2, y2]."""
+
+    x1: float = Field(description="Top-left X coordinate")
+    y1: float = Field(description="Top-left Y coordinate")
+    x2: float = Field(description="Bottom-right X coordinate")
+    y2: float = Field(description="Bottom-right Y coordinate")
+
+    @property
+    def width(self) -> float:
+        return max(0.0, self.x2 - self.x1)
+
+    @property
+    def height(self) -> float:
+        return max(0.0, self.y2 - self.y1)
+
+    @property
+    def area(self) -> float:
+        return self.width * self.height
+
+
+class PlateInfo(BaseModel):
+    """License plate detection and recognition details.
+
+    Note: Number-plate recognition is designed as a separate perception concern.
+    In Milestone 3, full OCR requires dedicated models/datasets. No fake plate numbers
+    are ever invented.
+    """
+
+    plate_text: Optional[str] = Field(
+        default=None,
+        description="Recognized alphanumeric plate text, or None if not performed/detected.",
+    )
+    confidence: Optional[float] = Field(
+        default=None,
+        description="OCR / plate detector confidence score.",
+    )
+    status: str = Field(
+        default="unsupported_in_milestone_3",
+        description="Status description ('detected', 'unsupported_in_milestone_3', 'failed').",
+    )
+
+
+class DetectedVehicle(BaseModel):
+    """Individual vehicle detection in a frame."""
+
+    class_name: str = Field(description="Vehicle category: 'car', 'motorcycle', 'bus', 'truck'")
+    confidence: float = Field(description="Detection confidence score between 0.0 and 1.0")
+    bbox: BoundingBox = Field(description="Pixel bounding box coordinates")
+    track_id: Optional[int] = Field(
+        default=None,
+        description="Persistent vehicle identity across frames from tracker (e.g. ByteTrack)",
+    )
+    plate: Optional[PlateInfo] = Field(
+        default=None,
+        description="Associated license plate information, if available.",
+    )
+
+
+class PerceptionQualityMetrics(BaseModel):
+    """Quality and telemetry metrics from perception processing."""
+
+    mean_confidence: float = Field(default=0.0, description="Average confidence of detected vehicles")
+    min_confidence: float = Field(default=0.0, description="Minimum detection confidence")
+    max_confidence: float = Field(default=0.0, description="Maximum detection confidence")
+    inference_time_ms: float = Field(default=0.0, description="Inference execution duration in milliseconds")
+    input_frame_count: int = Field(default=0, description="Total input frames ingested by sampler")
+    processed_frame_count: int = Field(default=0, description="Total frames passed through YOLO inference")
+    effective_fps: float = Field(default=0.0, description="Measured processing frames per second")
+
+
+class TrafficObservation(BaseModel):
+    """Structured perception observation for a single sampled frame.
+
+    Serves as the clean data contract passed to future downstream components
+    (Decision Engine / Traffic Context). Raw YOLO objects are never exposed.
+    """
+
+    timestamp: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        description="Timestamp of observation in UTC",
+    )
+    frame_id: int = Field(description="Identifier or sequence index of the sampled frame")
+    vehicle_counts: Dict[str, int] = Field(
+        default_factory=lambda: {"car": 0, "motorcycle": 0, "bus": 0, "truck": 0},
+        description="Vehicle count breakdown by standard categories. Always non-negative.",
+    )
+    total_vehicles: int = Field(default=0, description="Total active vehicles in the current frame")
+    unique_tracked_count: int = Field(
+        default=0,
+        description="Cumulative count of distinct tracked vehicle IDs observed over the stream",
+    )
+    detections: List[DetectedVehicle] = Field(
+        default_factory=list,
+        description="List of detected vehicle instances",
+    )
+    quality_metrics: PerceptionQualityMetrics = Field(
+        default_factory=PerceptionQualityMetrics,
+        description="Data quality, confidence statistics, and timing",
+    )
+    status: str = Field(
+        default="normal",
+        description="Perception health status ('normal', 'degraded', 'empty')",
+    )
