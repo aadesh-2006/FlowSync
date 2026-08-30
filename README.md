@@ -87,7 +87,7 @@ FlowSync/
 
 ---
 
-## 5. Current Setup Status (Milestones 1, 2B, & 3 Complete)
+## 5. Current Setup Status (Milestones 1, 2B, 3, & 4 Complete)
 
 - [x] **Milestone 1**: Repository structure organized, FastAPI entry point, health checks, and unit tests.
 - [x] **Milestone 2**: SUMO 1.27.1 + TraCI integration established for an 8-arm India-focused Left-Hand Traffic (LHT) simulation.
@@ -99,7 +99,14 @@ FlowSync/
   - **Quality & Confidence**: Exposes min/mean/max confidence, inference latency, and effective processing FPS.
   - **Number-Plate Decoupling**: Standalone `PlateReaderInterface` with stub implementation (no fake plate strings).
   - **Hardware Performance**: Verified ~83.5 ms/frame (~12.0 FPS) on Intel Core i7 CPU without dedicated GPU.
-- [x] **Automated Tests**: Complete test suite passing (9 unit and integration tests across health, SUMO, and perception).
+- [x] **Milestone 4 (Decision Engine & Safety Validation Layer)**:
+  - **Weighted Scoring**: Configurable vehicle weights (car: 1.0, motorcycle: 0.5, bus/truck: 2.5).
+  - **Fairness & Starvation Prevention**: Enforces the 240-second maximum service interval constraint.
+  - **Bounded Green Allocation**: Proportional green time allocation clamped within $[15\text{s}, 60\text{s}]$.
+  - **Temporal Smoothing**: Rolling window smoother damping instantaneous frame count spikes.
+  - **Independent Safety Validation**: Verifies boundary rules, total cycle budgets, and clearance buffers.
+  - **Degraded Perception Fallback**: Defaults to safe, conservative fixed-cycle timing during sensor degradation.
+- [x] **Automated Tests**: 21 unit and integration tests passing across health, SUMO, perception, and decision engine.
 
 ---
 
@@ -126,13 +133,51 @@ FlowSync/
 
 ---
 
-## 7. How to Run
+## 7. Decision Engine & Safety Architecture (Milestone 4)
+
+```text
+[ Aggregated / Smoothed Traffic Context ]
+                   ↓
+      [ Sensor Degradation Check ] ---- (Degraded?) ----> [ Safe Fixed Fallback ]
+                   ↓ (Normal)
+   [ Weighted Density Scoring (PCU) ]
+   (Car: 1.0, Bike: 0.5, Bus/Truck: 2.5)
+                   ↓
+   [ Fairness & Starvation Evaluator ]
+   (Elapsed wait boost & 240s constraint)
+                   ↓
+   [ Green Time Allocation Algorithm ]
+   (Proportional splits bounded to [15s, 60s])
+                   ↓
+      [ Proposed Signal Decision ]
+                   ↓
+    [ Independent Safety Validator ] ---> (Violation?) ---> [ Rejection Report ]
+                   ↓ (Approved)
+      [ Validated SignalDecision ]
+```
+
+### Core Algorithmic Principles:
+- **Simulation Assumption Disclaimer**: Vehicle weights (car: 1.0, motorcycle: 0.5, bus/truck: 2.5), timing boundaries (15s minimum, 60s maximum green), and the 240-second maximum service interval are initial prototype configuration parameters for this simulation and are not claimed to represent official Indian municipal traffic regulations.
+- **Weighted Vehicle Scoring**: Evaluates density using Passenger Car Unit (PCU) equivalents: $\text{Score} = (N_{\text{car}} \times 1.0) + (N_{\text{bike}} \times 0.5) + (N_{\text{bus}} \times 2.5) + (N_{\text{truck}} \times 2.5)$.
+- **Fairness & Starvation Prevention**: Avoids greedily serving only high-density approaches. Accumulated waiting time adds priority weight ($\text{Score} + \text{wait} \times 0.25$). If an approach waits $\ge 240\text{s}$, a critical boost guarantees immediate service.
+- **Proportional Bounded Allocation**: The highest-priority approach receives up to `max_green_sec` (60s). Remaining approaches receive proportional allocations relative to the highest score: $\text{round}\left(\frac{P_i}{P_{\text{max}}} \times 60\right)$, clamped within $[15\text{s}, 60\text{s}]$.
+- **Emergency Vehicle Preemption**: Active emergency detections trigger priority overrides paired with a guaranteed safe clearance interval ($\ge 2.0\text{s}$) to avoid hazardous instantaneous switches.
+- **Independent Safety Validation**: Before any proposal is accepted, `SafetyValidator` strictly verifies boundary compliance (min/max bounds, total cycle $\le 240\text{s}$, no starved approaches ignored, valid approach IDs). Violations result in explicit structured rejections.
+- **Degraded Data Fallback**: When perception data is marked degraded or low confidence, the engine bypasses aggressive adaptive splits and defaults to a safe fixed-cycle baseline (30s equal allocations).
+
+---
+
+## 8. How to Run
+
+### Running the Decision Engine Demonstration:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/decision/run_decision_demo.py
+```
 
 ### Running the YOLO Perception Demo:
 ```powershell
 & "backend\.venv\Scripts\python.exe" backend/perception/run_perception.py
 ```
-*(Optionally provide a custom video or image via `--source path/to/video.mp4 --fps 5.0`).*
 
 ### Running the TraCI Simulation Demo:
 ```powershell
@@ -155,15 +200,14 @@ FlowSync/
 
 ---
 
-## 8. Future Milestones
+## 9. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
 3. [x] **Milestone 3: Perception Layer & Vehicle Tracking**
-4. [ ] **Milestone 4: Decision Engine & Safety Validation Layer**
-   - Implement adaptive phase allocation based on real-time vehicle density from perception.
-   - Enforce safety rules: guaranteed minimum green, maximum green timeout, yellow/all-red intervals.
-5. [ ] **Milestone 5: React Traffic Officer Dashboard**
-   - Build a real-time monitoring interface with intersection telemetry and manual override capability.
+4. [x] **Milestone 4: Decision Engine & Safety Validation Layer**
+5. [ ] **Milestone 5: React Traffic Officer Dashboard & Telemetry Integration**
+   - Connect FastAPI backend to SUMO simulation via TraCI and stream real-time telemetry.
+   - Build React dashboard with manual officer override capabilities.
 6. [ ] **Milestone 6: Benchmark & Comparative Evaluation**
    - Quantitative evaluation comparing FlowSync against static baseline timing (average wait time, throughput, queue length).

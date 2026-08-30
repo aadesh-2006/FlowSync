@@ -1,5 +1,14 @@
 """Data and contract models for FlowSync."""
 
+from backend.models.decision import (
+    ApproachId,
+    ApproachTrafficContext,
+    IntersectionTrafficContext,
+    SignalDecision,
+    VALID_APPROACHES,
+    ValidationResult,
+    VehicleCounts,
+)
 from backend.models.health import HealthResponse
 from backend.models.perception import (
     BoundingBox,
@@ -16,4 +25,11 @@ __all__ = [
     "DetectedVehicle",
     "PerceptionQualityMetrics",
     "TrafficObservation",
+    "ApproachId",
+    "VALID_APPROACHES",
+    "VehicleCounts",
+    "ApproachTrafficContext",
+    "IntersectionTrafficContext",
+    "ValidationResult",
+    "SignalDecision",
 ]
