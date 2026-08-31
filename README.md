@@ -141,7 +141,14 @@ FlowSync/
   - **Decoupled OCR Evaluation**: Measures OCR exact-match and character-level edit distance separately from regex format normalization.
   - **Dual Evaluation Mode**: Supports deterministic fixture verification (labeled `FIXTURE_VERIFICATION`) and real-scene evaluation (`REAL_BASELINE`).
   - **Machine-Readable Reports**: Automatically serializes structured execution summaries to JSON.
-- [x] **Automated Tests**: 74 unit and integration tests passing across all layers.
+- [x] **Milestone 10 (Indian Vehicle Dataset Preparation & YOLO Fine-Tuning Pipeline)**:
+  - **Indian Taxonomy**: Preserves distinct Indian class `auto-rickshaw` alongside `car`, `motorcycle`, `bus`, and `truck`.
+  - **Annotation Converter & Validator**: Converts VOC/Pascal annotations into normalized YOLO format with coordinate bounds validation and integrity reporting.
+  - **Scene-Level Partitioning**: Groups frames by video/scene to guarantee zero adjacent-frame leakage between train, val, and test splits.
+  - **Controlled CPU Training**: Verifies complete training and validation cycle on local CPU using Ultralytics YOLOv8n without CUDA requirement.
+  - **Side-by-Side Comparator**: Evaluates baseline pretrained vs fine-tuned models on the exact same held-out test split.
+  - **Drop-In Compatibility**: Verifies that custom fine-tuned weights plug directly into FlowSync's `YOLOVehicleDetector` without breaking changes.
+- [x] **Automated Tests**: 84 unit and integration tests passing across all layers.
 
 ---
 
@@ -429,7 +436,48 @@ Video / Reference Frame
 
 ---
 
-## 14. How to Run
+## 14. Indian Vehicle Dataset & YOLO Fine-Tuning Pipeline (Milestone 10)
+
+```text
+              [ Raw Indian Traffic Dataset (VOC / Pascal / JSON) ]
+                                      ↓
+                   [ AnnotationConverter & Coordinate Validator ]
+                                      ↓
+                [ Class Taxonomy Mapping (Car, Bike, Bus, Truck, Auto) ]
+                                      ↓
+                   [ DatasetValidator (Integrity & Box Stats) ]
+                                      ↓
+               [ DatasetSplitter: Scene-Level Train/Val/Test Split ]
+                  (Prevents adjacent-frame leakage across splits)
+                                      ↓
+          ┌───────────────────────────┴───────────────────────────┐
+          ↓                                                       ↓
+ [ Pretrained YOLOv8n Baseline ]                       [ YOLOTrainer Fine-Tuning ]
+ (Evaluated on Held-Out Test)                          (Lightweight CPU Execution)
+          ↓                                                       ↓
+          └───────────────────────────┬───────────────────────────┘
+                                      ↓
+                   [ ModelComparator: Side-by-Side Delta ]
+                                      ↓
+               [ Drop-In Loading via YOLOVehicleDetector ]
+```
+
+### Core Architecture & Behavioral Principles:
+- **Preserving Indian Vehicle Diversity**: Preserves `auto-rickshaw` as a first-class Indian vehicle category with its own class ID (`4`) rather than collapsing three-wheelers into cars.
+- **Scene-Level Partitioning**: Uses video/scene grouping rather than random frame sampling. Frames from the same camera sequence are kept within the same partition, preventing identical scenes from appearing in both training and test sets.
+- **Pre-Training Validation Gate**: The pipeline validates coordinates, non-negative areas, and class boundaries before training starts, reporting anomalies.
+- **Reproducible Lightweight CPU Training**: Configurable for standard laptops without dedicated GPUs (Intel i7 Iris Xe compatible, batch size 4, imgsz 320, workers 0).
+- **Evaluation Discipline**: Baseline and fine-tuned models are evaluated on the exact same held-out test split, reporting actual metrics without inflating claims.
+- **Scope Boundary**: Emergency beacons and license plate OCR remain separate model pipelines and are not conflated with general vehicle fine-tuning.
+
+---
+
+## 15. How to Run
+
+### Running the Indian Vehicle Dataset & YOLO Fine-Tuning Demo:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/training/run_training_demo.py
+```
 
 ### Running the Perception Evaluation Framework Demo:
 ```powershell
@@ -486,14 +534,14 @@ Video / Reference Frame
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
 ```
 
-### Running All Automated Tests (74 Tests):
+### Running All Automated Tests (84 Tests):
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 15. Future Milestones
+## 16. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
@@ -504,7 +552,8 @@ Video / Reference Frame
 7. [x] **Milestone 7: Emergency Vehicle & Light Perception**
 8. [x] **Milestone 8: Number Plate Perception & Vehicle-Plate Association**
 9. [x] **Milestone 9: Dataset & Perception Evaluation Framework**
-10. [ ] **Milestone 10: React Traffic Officer Dashboard**
+10. [x] **Milestone 10: Indian Vehicle Dataset Preparation & YOLO Fine-Tuning Pipeline**
+11. [ ] **Milestone 11: React Traffic Officer Dashboard**
     - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
-11. [ ] **Milestone 11: Benchmark & Comparative Evaluation**
+12. [ ] **Milestone 12: Benchmark & Comparative Evaluation**
     - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).

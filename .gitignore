@@ -86,11 +86,16 @@ Desktop.ini
 *.onnx
 runs/
 
-# Perception Video Datasets
+# Perception Video & Image Datasets
 data/videos/*
 !data/videos/.gitkeep
+data/datasets/
+data/raw/
+data/processed/
+data/idd/
 
 # Evaluation reports & benchmark run artifacts
 backend/evaluation/*_report.json
 *.report.json
+backend/training/runs/
 
