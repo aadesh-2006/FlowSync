@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
+
+EmergencyVehicleType = Literal["ambulance", "police", "fire_engine", "emergency_response", "none"]
+EmergencyLightState = Literal["ON", "OFF", "UNKNOWN"]
 
 
 class BoundingBox(BaseModel):
@@ -50,6 +53,52 @@ class PlateInfo(BaseModel):
     )
 
 
+class EmergencyInfo(BaseModel):
+    """Emergency vehicle and emergency beacon light status.
+
+    Core Rule:
+    Vehicle type ALONE does NOT grant emergency priority.
+    Emergency priority is active ONLY when:
+        is_emergency_capable == True AND light_state == 'ON'
+    with sufficient confidence and temporal confirmation.
+
+    If light_state is 'OFF' or 'UNKNOWN', is_emergency_active MUST be False.
+    """
+
+    vehicle_type: EmergencyVehicleType = Field(
+        default="none",
+        description="Classified emergency category: 'ambulance', 'police', 'fire_engine', 'emergency_response', 'none'",
+    )
+    is_emergency_capable: bool = Field(
+        default=False,
+        description="True if vehicle belongs to an emergency response category",
+    )
+    light_state: EmergencyLightState = Field(
+        default="UNKNOWN",
+        description="Emergency light / strobe state: 'ON', 'OFF', or 'UNKNOWN'",
+    )
+    vehicle_confidence: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Confidence of vehicle emergency-type classification",
+    )
+    light_confidence: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Confidence score of the emergency light detection",
+    )
+    is_emergency_active: bool = Field(
+        default=False,
+        description="True ONLY if emergency-capable AND light_state == 'ON' with confirmed confidence",
+    )
+    status_reason: str = Field(
+        default="",
+        description="Diagnostic explanation of the emergency classification",
+    )
+
+
 class DetectedVehicle(BaseModel):
     """Individual vehicle detection in a frame."""
 
@@ -63,6 +112,10 @@ class DetectedVehicle(BaseModel):
     plate: Optional[PlateInfo] = Field(
         default=None,
         description="Associated license plate information, if available.",
+    )
+    emergency: Optional[EmergencyInfo] = Field(
+        default=None,
+        description="Associated emergency status and light state.",
     )
 
 
@@ -81,8 +134,8 @@ class PerceptionQualityMetrics(BaseModel):
 class TrafficObservation(BaseModel):
     """Structured perception observation for a single sampled frame.
 
-    Serves as the clean data contract passed to future downstream components
-    (Decision Engine / Traffic Context). Raw YOLO objects are never exposed.
+    Serves as the clean data contract passed to downstream components
+    (Traffic Context / Decision Engine). Raw YOLO objects are never exposed.
     """
 
     timestamp: datetime = Field(
@@ -110,4 +163,12 @@ class TrafficObservation(BaseModel):
     status: str = Field(
         default="normal",
         description="Perception health status ('normal', 'degraded', 'empty')",
+    )
+    has_emergency: bool = Field(
+        default=False,
+        description="True if at least one active emergency vehicle (capable + light ON) is present",
+    )
+    emergency_vehicles: List[EmergencyInfo] = Field(
+        default_factory=list,
+        description="List of detected emergency-capable vehicle statuses",
     )

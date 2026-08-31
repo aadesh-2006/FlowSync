@@ -120,7 +120,13 @@ FlowSync/
   - **Dynamic Traffic Adaptation**: Demonstrates corridor switching when non-active approaches surge in density.
   - **Resilient Execution**: Gracefully absorbs transient observation drops and defaults to safe baseline timing during sustained sensor degradation.
   - **Background Threaded Loop**: Controlled background execution with thread safety and idempotent start/stop lifecycles.
-- [x] **Automated Tests**: 41 unit and integration tests passing across all layers.
+- [x] **Milestone 7 (Emergency Vehicle & Light Perception)**:
+  - **Core Priority Rule**: Vehicle type alone NEVER grants priority; priority is active ONLY when an emergency-capable vehicle (ambulance, police, fire brigade) has its emergency beacon confirmed `ON`.
+  - **Explicit 3-State Light Sensing**: Explicitly outputs `ON`, `OFF`, and `UNKNOWN`; `UNKNOWN` is never treated as active priority.
+  - **Confidence Gating**: Requires both vehicle confidence ($\ge 0.50$) and light confidence ($\ge 0.60$); low light confidence with high vehicle confidence degrades to `UNKNOWN`.
+  - **Temporal Noise Suppression**: State-latch debounce filter prevents single-frame light flickers from toggling emergency status.
+  - **Decoupled Architecture**: Emergency flags flow strictly through `TrafficObservation` $\rightarrow$ `TrafficContext` $\rightarrow$ Decision Engine. Zero emergency perception code in TraCI or SUMO.
+- [x] **Automated Tests**: 53 unit and integration tests passing across all layers.
 
 ---
 
@@ -292,7 +298,52 @@ Video / Reference Frame
 
 ---
 
-## 11. How to Run
+## 11. Emergency Vehicle & Light Perception (Milestone 7)
+
+```text
+                  [ Detected Vehicle from YOLO / Tracker ]
+                                      ↓
+           [ Emergency Vehicle Classifier (Ambulance/Police/Fire) ]
+                                      ├── (Not Emergency Capable) ──> Normal Civilian Status
+                                      ↓ (Emergency Capable)
+                 [ Emergency Light / Strobe State Sensing ]
+                                      ├── (Light State: OFF)     ──> Normal Civilian Priority
+                                      ├── (Light State: UNKNOWN) ──> Priority Withheld for Safety
+                                      ↓ (Light State: ON & Confidence >= 0.60)
+                     [ Multi-Frame Temporal Debounce Filter ]
+                                      ↓ (Confirmed ON)
+             [ Emergency Priority Active on Approach Context ]
+                                      ↓
+                  [ Decision Engine: Emergency Preemption ]
+                                      ↓
+                [ Safety Validation & Safe Yellow Clearance ]
+                                      ↓
+                         [ Actuate Signal via TraCI ]
+```
+
+### Core Architecture & Behavioral Rules:
+- **Vehicle Type Alone NEVER Grants Priority**: An ambulance or police car with its emergency flashers turned off is treated as a regular civilian vehicle in traffic scoring.
+- **Explicit 3-State Model**: The light state detector outputs `ON`, `OFF`, or `UNKNOWN`. `UNKNOWN` is never coerced into an active emergency state; priority is withheld for public safety.
+- **Confidence Filtering**: High vehicle classification confidence ($0.99$) accompanied by low emergency beacon confidence ($0.20$) automatically resolves to `UNKNOWN`, suppressing false preemption calls.
+- **Temporal Debounce / Hysteresis Latch**: Single-frame light flickers or occlusions do not toggle emergency status. The filter requires $2$ consecutive `ON` frames to activate and $3$ consecutive `OFF` frames to deactivate.
+- **Decoupled Domain Boundary**: Emergency status propagates cleanly through `TrafficObservation` $\rightarrow$ `IntersectionTrafficContext` $\rightarrow$ Decision Engine. There is zero emergency perception or ML logic in TraCI or SUMO.
+
+### Indian Traffic Context & Custom Dataset Requirements:
+- **Current Prototype vs. Future Fine-Tuning**: Off-the-shelf COCO models classify vehicles into generic categories (`car`, `bus`, `truck`). Accurately distinguishing Indian emergency fleets (such as Force Motors Traveller 108 ambulances, Maruti Gypsy / Ertiga PCR patrol vehicles, and local municipal fire engines) requires a custom fine-tuned Indian dataset.
+- **Future Dataset Needs**: Production deployment will require annotated footage capturing:
+  - Indian ambulance liveries (National Health Mission 108/102).
+  - Indian Police vehicles across diverse state police paint schemes.
+  - Rooftop lightbars, strobe flashers, and siren beacon types (LED bar vs rotating halogen).
+  - Adverse weather, night, dust, monsoon rain, and heavy urban occlusion.
+
+---
+
+## 12. How to Run
+
+### Running the Emergency Perception Demonstration:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/perception/run_emergency_demo.py
+```
 
 ### Running the Continuous Loop Demonstration:
 ```powershell
@@ -334,14 +385,14 @@ Video / Reference Frame
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
 ```
 
-### Running All Automated Tests (41 Tests):
+### Running All Automated Tests (53 Tests):
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 12. Future Milestones
+## 13. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
@@ -349,7 +400,8 @@ Video / Reference Frame
 4. [x] **Milestone 4: Decision Engine & Safety Validation Layer**
 5. [x] **Milestone 5: End-to-End Pipeline Integration & FastAPI Management**
 6. [x] **Milestone 6: Continuous Perception-to-Control Loop**
-7. [ ] **Milestone 7: React Traffic Officer Dashboard**
+7. [x] **Milestone 7: Emergency Vehicle & Light Perception**
+8. [ ] **Milestone 8: React Traffic Officer Dashboard**
    - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
-8. [ ] **Milestone 8: Benchmark & Comparative Evaluation**
+9. [ ] **Milestone 9: Benchmark & Comparative Evaluation**
    - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).

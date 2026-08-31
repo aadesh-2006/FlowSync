@@ -77,11 +77,12 @@ def build_intersection_context(
     for app_id in VALID_APPROACHES:
         if app_id in observations_by_approach:
             obs = observations_by_approach[app_id]
+            is_emergency = emgs.get(app_id) if (app_id in emgs) else obs.has_emergency
             app_ctx = observation_to_approach_context(
                 obs=obs,
                 approach_id=app_id,
                 waiting_time_sec=waits.get(app_id, 0.0),
-                has_emergency=emgs.get(app_id, False),
+                has_emergency=is_emergency,
             )
         else:
             # Fallback zero-count observation if approach feed is missing

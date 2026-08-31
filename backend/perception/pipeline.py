@@ -33,6 +33,7 @@ class TrafficPerceptionPipeline:
         detector: Optional[YOLOVehicleDetector] = None,
         sampler: Optional[FrameSampler] = None,
         plate_reader: Optional[PlateReaderInterface] = None,
+        emergency_module: Optional[Any] = None,
         model_name: str = "yolov8n.pt",
         confidence_threshold: float = 0.25,
         source_fps: float = 30.0,
@@ -44,6 +45,7 @@ class TrafficPerceptionPipeline:
             detector: Pre-instantiated detector or None to instantiate once here.
             sampler: Pre-instantiated sampler or None to instantiate here.
             plate_reader: Plate recognition handler or None to use StubPlateReader.
+            emergency_module: Emergency classification module.
             model_name: Model weights identifier (default 'yolov8n.pt').
             confidence_threshold: Detector confidence cutoff.
             source_fps: Default incoming stream FPS.
@@ -60,6 +62,9 @@ class TrafficPerceptionPipeline:
         )
         self.plate_reader = plate_reader or StubPlateReader()
 
+        from backend.perception.emergency import EmergencyPerceptionModule
+        self.emergency_module = emergency_module or EmergencyPerceptionModule()
+
         # Cumulative tracking state
         self._tracked_ids: Set[int] = set()
         self._input_frame_count: int = 0
@@ -67,17 +72,19 @@ class TrafficPerceptionPipeline:
         self._total_inference_time_ms: float = 0.0
 
     def reset(self) -> None:
-        """Reset cumulative counters and tracking history."""
+        """Reset cumulative counters, tracking history, and temporal emergency buffers."""
         self._tracked_ids.clear()
         self._input_frame_count = 0
         self._processed_frame_count = 0
         self._total_inference_time_ms = 0.0
+        self.emergency_module.reset()
 
     def process_frame(
         self,
         frame: np.ndarray,
         frame_id: int,
         force_process: bool = False,
+        metadata_map: Optional[Dict[int, Dict[str, Any]]] = None,
     ) -> Optional[TrafficObservation]:
         """Process a single frame through the perception pipeline.
 
@@ -85,6 +92,7 @@ class TrafficPerceptionPipeline:
             frame: OpenCV BGR frame (numpy uint8 array).
             frame_id: Monotonically increasing frame index.
             force_process: If True, bypass frame sampling and force inference.
+            metadata_map: Optional per-track metadata (e.g. secondary emergency classification).
 
         Returns:
             TrafficObservation if the frame was sampled and processed, or None if skipped.
@@ -105,6 +113,13 @@ class TrafficPerceptionPipeline:
             det.plate = self.plate_reader.read_plate(frame, det.bbox)
             if det.track_id is not None:
                 self._tracked_ids.add(det.track_id)
+
+        # Process emergency vehicle status & emergency light detection
+        detections, has_emergency, emergency_vehicles = self.emergency_module.process_detections(
+            detections=detections,
+            frame=frame,
+            metadata_map=metadata_map,
+        )
 
         # Compute vehicle counts by standard category (guaranteed zero count, never missing)
         vehicle_counts: Dict[str, int] = {cat: 0 for cat in sorted(DEFAULT_VEHICLE_CLASSES)}
@@ -156,13 +171,20 @@ class TrafficPerceptionPipeline:
             detections=detections,
             quality_metrics=metrics,
             status=status,
+            has_emergency=has_emergency,
+            emergency_vehicles=emergency_vehicles,
         )
 
-    def process_image(self, image_path: str | Path) -> TrafficObservation:
+    def process_image(
+        self,
+        image_path: str | Path,
+        metadata_map: Optional[Dict[int, Dict[str, Any]]] = None,
+    ) -> TrafficObservation:
         """Process a single still image file.
 
         Args:
             image_path: Path to input image file.
+            metadata_map: Optional secondary classification metadata.
 
         Returns:
             TrafficObservation with vehicle detections.
@@ -173,11 +195,16 @@ class TrafficPerceptionPipeline:
 
         frame = cv2.imread(str(img_path))
         if frame is None:
-            raise ValueError(f"Failed to read image with OpenCV: {img_path}")
+            raise ValueError(f"Failed to read image at: {img_path}")
 
-        obs = self.process_frame(frame, frame_id=0, force_process=True)
+        obs = self.process_frame(
+            frame=frame,
+            frame_id=0,
+            force_process=True,
+            metadata_map=metadata_map,
+        )
         if obs is None:
-            raise RuntimeError("Failed to process image frame.")
+            raise RuntimeError("Failed to generate observation from image.")
         return obs
 
     def process_video(
