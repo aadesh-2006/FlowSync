@@ -78,6 +78,8 @@ class TrafficPerceptionPipeline:
         self._processed_frame_count = 0
         self._total_inference_time_ms = 0.0
         self.emergency_module.reset()
+        if hasattr(self.plate_reader, "reset"):
+            self.plate_reader.reset()
 
     def process_frame(
         self,
@@ -110,7 +112,13 @@ class TrafficPerceptionPipeline:
 
         # Associate plates (delegated to plate reader interface)
         for det in detections:
-            det.plate = self.plate_reader.read_plate(frame, det.bbox)
+            meta = metadata_map.get(det.track_id) if (metadata_map and det.track_id is not None) else None
+            det.plate = self.plate_reader.read_plate(
+                frame=frame,
+                vehicle_bbox=det.bbox,
+                track_id=det.track_id,
+                metadata=meta,
+            )
             if det.track_id is not None:
                 self._tracked_ids.add(det.track_id)
 

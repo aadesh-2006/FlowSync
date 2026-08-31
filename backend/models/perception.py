@@ -31,26 +31,50 @@ class BoundingBox(BaseModel):
         return self.width * self.height
 
 
-class PlateInfo(BaseModel):
-    """License plate detection and recognition details.
+PlateRecognitionStatus = Literal["CONFIRMED", "UNCERTAIN", "UNKNOWN"]
 
-    Note: Number-plate recognition is designed as a separate perception concern.
-    In Milestone 3, full OCR requires dedicated models/datasets. No fake plate numbers
-    are ever invented.
+
+class PlateDetection(BaseModel):
+    """Spatial bounding box and detection score of an identified number plate."""
+
+    bbox: BoundingBox = Field(description="Bounding box coordinates of the plate")
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0, description="Plate detector confidence")
+    frame_id: int = Field(default=0, description="Frame index where plate was located")
+
+
+class PlateOCRResult(BaseModel):
+    """Textual OCR recognition details for a cropped plate."""
+
+    raw_text: Optional[str] = Field(default=None, description="Raw OCR output prior to normalization")
+    normalized_text: Optional[str] = Field(default=None, description="Cleaned, standardized alphanumeric registration")
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0, description="Recognition confidence score")
+    status: PlateRecognitionStatus = Field(default="UNKNOWN", description="Validation status: 'CONFIRMED', 'UNCERTAIN', 'UNKNOWN'")
+    explanation: str = Field(default="", description="Diagnostic details regarding the OCR extraction")
+
+
+class PlateInfo(BaseModel):
+    """Unified vehicle-plate association contract.
+
+    Tracking ID remains the primary short-term identity.
+    Number plate serves as an auxiliary identity signal.
+    Plate detection failure NEVER invalidates or removes a vehicle from traffic counts.
     """
 
-    plate_text: Optional[str] = Field(
-        default=None,
-        description="Recognized alphanumeric plate text, or None if not performed/detected.",
-    )
-    confidence: Optional[float] = Field(
-        default=None,
-        description="OCR / plate detector confidence score.",
-    )
+    raw_text: Optional[str] = Field(default=None, description="Raw OCR string")
+    normalized_text: Optional[str] = Field(default=None, description="Cleaned Indian registration format")
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0, description="Combined detection/OCR confidence score")
     status: str = Field(
-        default="unsupported_in_milestone_3",
-        description="Status description ('detected', 'unsupported_in_milestone_3', 'failed').",
+        default="UNKNOWN",
+        description="Recognition state: 'CONFIRMED', 'UNCERTAIN', 'UNKNOWN', or 'unsupported_in_milestone_3'",
     )
+    bbox: Optional[BoundingBox] = Field(default=None, description="Plate bounding box within vehicle")
+    observation_count: int = Field(default=0, description="Consecutive frames plate was consistently identified")
+    is_confirmed: bool = Field(default=False, description="True ONLY IF status == 'CONFIRMED'")
+
+    @property
+    def plate_text(self) -> Optional[str]:
+        """Backwards compatibility alias returning recognized registration."""
+        return self.normalized_text or self.raw_text
 
 
 class EmergencyInfo(BaseModel):

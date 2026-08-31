@@ -126,7 +126,15 @@ FlowSync/
   - **Confidence Gating**: Requires both vehicle confidence ($\ge 0.50$) and light confidence ($\ge 0.60$); low light confidence with high vehicle confidence degrades to `UNKNOWN`.
   - **Temporal Noise Suppression**: State-latch debounce filter prevents single-frame light flickers from toggling emergency status.
   - **Decoupled Architecture**: Emergency flags flow strictly through `TrafficObservation` $\rightarrow$ `TrafficContext` $\rightarrow$ Decision Engine. Zero emergency perception code in TraCI or SUMO.
-- [x] **Automated Tests**: 53 unit and integration tests passing across all layers.
+- [x] **Milestone 8 (Number Plate Perception & Vehicle-Plate Association)**:
+  - **Auxiliary Identity**: Tracking ID remains primary short-term identity; plate serves as an auxiliary identity signal and cross-track verification link.
+  - **Spatial IoP & Centroid Containment**: Associates plates strictly inside vehicle bounding boxes ($\ge 60\%$ area containment and centroid inside); rejects disconnected plates.
+  - **Indian Registration Normalizer**: Cleans whitespace/hyphens and matches against Indian standard RTO (`MH12DE1433`) and Bharat (`BH`) patterns without fabricating characters.
+  - **Explicit 3-State Model**: Outputs `CONFIRMED`, `UNCERTAIN`, or `UNKNOWN`; low-confidence readings remain uncertain.
+  - **Temporal Consensus Stabilization**: Multi-frame voting requires consistent observations to confirm plates; isolated noisy frames do not overwrite confirmed readings.
+  - **Vehicle Counting Guarantee**: Plate detection failure NEVER drops a vehicle or reduces traffic volume counts.
+  - **Traffic Control Decoupling**: Plate strings do not directly trigger signal decisions.
+- [x] **Automated Tests**: 63 unit and integration tests passing across all layers.
 
 ---
 
@@ -338,7 +346,46 @@ Video / Reference Frame
 
 ---
 
-## 12. How to Run
+## 12. License Plate Perception & Association (Milestone 8)
+
+```text
+               [ Tracked Vehicle from ByteTrack (Track #42) ]
+                                      ↓
+                   [ Plate Detector: Locate Candidate BBox ]
+                                      ↓
+               [ Spatial Vehicle-Plate Associator (Centroid & IoP) ]
+                   ├── (Plate Outside Vehicle Bounds) ──> Reject Association
+                   ↓ (Contained within Vehicle ROI)
+                      [ Plate Crop & Preprocessing ]
+                                      ↓
+                    [ OCR Engine: Optical Recognition ]
+                                      ↓
+              [ Indian Plate Normalizer (State RTO / BH Series) ]
+                                      ↓
+               [ Temporal Consensus Tracker (Multi-Frame Voting) ]
+                   ├── (Consistent >= 2 Frames)  ──> State: CONFIRMED (Boosted Conf)
+                   ├── (Isolated Noisy Glitch)   ──> Preserves Previous Confirmed Plate
+                   ↓ (Uncertain / Low Confidence) ──> State: UNCERTAIN / UNKNOWN
+               [ Attached to DetectedVehicle.plate & Observation ]
+```
+
+### Core Architecture & Behavioral Guarantees:
+- **Primary vs. Auxiliary Identity**: Tracking ID remains the primary short-term vehicle identifier. License plate text serves as an auxiliary identity and cross-track verification link.
+- **Spatial Containment Association**: Plates are associated only if $\ge 60\%$ of their bounding area and their centroid reside strictly within the vehicle's bounding box. Background text or adjacent vehicles cannot cross-contaminate.
+- **Vehicle Counting Invariance**: Plate detection failure NEVER invalidates or discards a vehicle from traffic counts. An unplated car is counted identically to a plated car.
+- **Decoupled from Signal Control**: Plate strings do not directly trigger signal decisions. FlowSync adapts purely to physical traffic pressure and emergency vehicle states.
+- **Temporal Consensus Stabilization**: Avoids trusting a single noisy OCR frame. Confirms readings across multiple frames and suppresses isolated character glitches.
+- **Indian Standard Normalizer**: Validates standard RTO plates (`MH12DE1433`, `DL01A1234`, `KA04MC9999`) and Bharat Series (`22BH1234AA`) while normalizing spacing and dashes without altering character identities.
+- **Privacy & Security Boundary**: FlowSync treats plates as perception data only. No government databases, vehicle ownership lookups, or surveillance tracking are implemented.
+
+---
+
+## 13. How to Run
+
+### Running the Number Plate Perception Demonstration:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/perception/run_plate_demo.py
+```
 
 ### Running the Emergency Perception Demonstration:
 ```powershell
@@ -385,14 +432,14 @@ Video / Reference Frame
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
 ```
 
-### Running All Automated Tests (53 Tests):
+### Running All Automated Tests (63 Tests):
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 13. Future Milestones
+## 14. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
@@ -401,7 +448,8 @@ Video / Reference Frame
 5. [x] **Milestone 5: End-to-End Pipeline Integration & FastAPI Management**
 6. [x] **Milestone 6: Continuous Perception-to-Control Loop**
 7. [x] **Milestone 7: Emergency Vehicle & Light Perception**
-8. [ ] **Milestone 8: React Traffic Officer Dashboard**
+8. [x] **Milestone 8: Number Plate Perception & Vehicle-Plate Association**
+9. [ ] **Milestone 9: React Traffic Officer Dashboard**
    - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
-9. [ ] **Milestone 9: Benchmark & Comparative Evaluation**
-   - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).
+10. [ ] **Milestone 10: Benchmark & Comparative Evaluation**
+    - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).

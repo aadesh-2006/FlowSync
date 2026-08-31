@@ -32,7 +32,10 @@ from backend.models.perception import (
     EmergencyLightState,
     EmergencyVehicleType,
     PerceptionQualityMetrics,
+    PlateDetection,
     PlateInfo,
+    PlateOCRResult,
+    PlateRecognitionStatus,
     TrafficObservation,
 )
 
@@ -40,6 +43,9 @@ __all__ = [
     "HealthResponse",
     "BoundingBox",
     "PlateInfo",
+    "PlateDetection",
+    "PlateOCRResult",
+    "PlateRecognitionStatus",
     "DetectedVehicle",
     "EmergencyInfo",
     "EmergencyVehicleType",
