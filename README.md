@@ -87,7 +87,7 @@ FlowSync/
 
 ---
 
-## 5. Current Setup Status (Milestones 1, 2B, 3, & 4 Complete)
+## 5. Current Setup Status (Milestones 1, 2B, 3, 4, & 5 Complete)
 
 - [x] **Milestone 1**: Repository structure organized, FastAPI entry point, health checks, and unit tests.
 - [x] **Milestone 2**: SUMO 1.27.1 + TraCI integration established for an 8-arm India-focused Left-Hand Traffic (LHT) simulation.
@@ -106,7 +106,14 @@ FlowSync/
   - **Temporal Smoothing**: Rolling window smoother damping instantaneous frame count spikes.
   - **Independent Safety Validation**: Verifies boundary rules, total cycle budgets, and clearance buffers.
   - **Degraded Perception Fallback**: Defaults to safe, conservative fixed-cycle timing during sensor degradation.
-- [x] **Automated Tests**: 21 unit and integration tests passing across health, SUMO, perception, and decision engine.
+- [x] **Milestone 5 (End-to-End Pipeline Integration & FastAPI Management)**:
+  - **Application Service Orchestrator**: `FlowSyncService` coordinates Perception $\rightarrow$ Context $\rightarrow$ Decision $\rightarrow$ Safety $\rightarrow$ SUMO without leaky abstractions.
+  - **Safe Signal Actuation**: `SignalActuator` handles corridor switches with mandatory yellow clearance intervals (3s) before active green.
+  - **Encapsulated TraCI**: All TraCI socket interaction is restricted to `backend/simulation/`; no raw TraCI commands in controllers.
+  - **FastAPI Lifecycle**: Manages long-lived simulation resources cleanly across app startup and shutdown without per-request process churn.
+  - **Non-Blocking Concurrency**: Heavy simulation and perception workloads run off the event loop via `asyncio.to_thread`.
+  - **Operational Endpoints**: Clean RESTful routes for system status, simulation management, and step-by-step cycle execution.
+- [x] **Automated Tests**: 29 unit and integration tests passing across all layers.
 
 ---
 
@@ -167,9 +174,99 @@ FlowSync/
 
 ---
 
-## 8. How to Run
+---
 
-### Running the Decision Engine Demonstration:
+## 8. End-to-End System Architecture (Milestone 5)
+
+```text
+       [ External Clients / React Dashboard ]
+                         ↓ HTTP
+               [ FastAPI Layer ]
+                         ↓
+     [ FlowSyncService (Application Orchestrator) ]
+          │              │               │
+          ↓              ↓               ↓
+   [ Perception ]   [ Decision ]   [ Simulation ]
+   (YOLOv8n CPU)    (PCU Scoring,  (SignalActuator,
+                    Fairness,      SUMOSimulator)
+                    Validator)           │
+                         │               │
+                         └───────→ Actuate Traffic Light
+                                         ↓
+                                   [ TraCI Layer ]
+                                         ↓
+                                 [ Eclipse SUMO ]
+```
+
+### Complete Control Pipeline:
+```text
+Video / Reference Frame
+          ↓
+[ TrafficPerceptionPipeline ] (YOLOv8n detection & ByteTrack tracking)
+          ↓
+[ TrafficObservation ] (Vehicle category counts, quality telemetry)
+          ↓
+[ PerceptionContextAdapter ] (Accumulates approach waiting times)
+          ↓
+[ IntersectionTrafficContext ]
+          ↓
+[ DecisionEngine ] (Weighted PCU density scoring & fairness evaluation)
+          ↓
+[ SafetyValidator ] (Min/max bounds, 240s cycle budget, starvation checks)
+          ↓
+[ Validated SignalDecision ]
+          ↓
+[ SignalActuator ] (Safe corridor transitions with 3s yellow clearance intervals)
+          ↓
+[ SUMOSimulator / TraCI ] (Applies phase duration to junction 'C')
+          ↓
+[ Eclipse SUMO Traffic Simulation ]
+```
+
+### Key Architectural Standards:
+- **Separation of Concerns**: FastAPI contains zero ML inference, zero decision math, and zero TraCI commands. All orchestration is managed by `FlowSyncService`.
+- **Why TraCI is Encapsulated**: Raw TraCI commands (`traci.trafficlight...`) are strictly confined to `backend/simulation/`. The API never exposes raw sockets or allows arbitrary TraCI execution from untrusted clients.
+- **Resource Lifecycle Management**: Uses FastAPI's `lifespan` context manager. Long-lived simulation resources are initialized and cleanly released on application shutdown, avoiding process spawning per HTTP request.
+- **Non-Blocking Concurrency**: Long-running perception inference and simulation steps are dispatched via `asyncio.to_thread`, keeping the FastAPI event loop fully responsive.
+- **Safe Signal Transitions**: `SignalActuator` ensures transitions between conflicting phases (e.g. North-South Green $\rightarrow$ East-West Green) safely progress through intermediate yellow clearance phases (Phase 1 or 3) before activating conflicting green phases.
+
+---
+
+## 9. API Endpoint Catalog
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Root service metadata and API directory |
+| `GET` | `/health` | Liveness health check |
+| `GET` | `/docs` | Interactive Swagger UI API documentation |
+| `GET` | `/api/v1/status` | System operational state, cycle count, latest decision telemetry |
+| `GET` | `/api/v1/simulation/status` | Active SUMO process telemetry (time, phase index, state, vehicle count) |
+| `POST` | `/api/v1/simulation/start` | Start SUMO simulation instance (headless or `--gui`) |
+| `POST` | `/api/v1/simulation/stop` | Terminate active SUMO TraCI process cleanly |
+| `POST` | `/api/v1/control/run-cycle` | Execute $N$ end-to-end adaptive control cycles |
+| `POST` | `/api/v1/control/reset` | Reset waiting times, counters, and decision history |
+
+---
+
+## 10. How to Run
+
+### Running the End-to-End Pipeline Demo:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/run_pipeline_demo.py
+```
+
+### Running the FastAPI Backend Server:
+```powershell
+& "backend\.venv\Scripts\python.exe" -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+```
+*(Visit interactive documentation at `http://127.0.0.1:8000/docs`).*
+
+### Verifying Live HTTP Endpoints & Actuation:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/tests/verify_live_api.py
+```
+
+### Running the Decision Engine Demo:
 ```powershell
 & "backend\.venv\Scripts\python.exe" backend/decision/run_decision_demo.py
 ```
@@ -181,33 +278,28 @@ FlowSync/
 
 ### Running the TraCI Simulation Demo:
 ```powershell
-# Headless mode:
+# Headless:
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py
 
 # With SUMO-GUI:
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
 ```
 
-### Running the FastAPI Backend:
-```powershell
-& "backend\.venv\Scripts\python.exe" -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-### Running All Automated Tests:
+### Running All Automated Tests (29 Tests):
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 9. Future Milestones
+## 11. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
 3. [x] **Milestone 3: Perception Layer & Vehicle Tracking**
 4. [x] **Milestone 4: Decision Engine & Safety Validation Layer**
-5. [ ] **Milestone 5: React Traffic Officer Dashboard & Telemetry Integration**
-   - Connect FastAPI backend to SUMO simulation via TraCI and stream real-time telemetry.
-   - Build React dashboard with manual officer override capabilities.
-6. [ ] **Milestone 6: Benchmark & Comparative Evaluation**
-   - Quantitative evaluation comparing FlowSync against static baseline timing (average wait time, throughput, queue length).
+5. [x] **Milestone 5: End-to-End Pipeline Integration & FastAPI Management**
+6. [ ] **Milestone 6: React Traffic Officer Dashboard**
+   - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
+7. [ ] **Milestone 7: Benchmark & Comparative Evaluation**
+   - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).

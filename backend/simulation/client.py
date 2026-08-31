@@ -152,6 +152,13 @@ class SUMOSimulator:
         traci.trafficlight.setRedYellowGreenState(tls_id, state_string)
         logger.info("Traffic light '%s' state set to: %s", tls_id, state_string)
 
+    def set_phase_duration(self, tls_id: str, duration_sec: float) -> None:
+        """Set the duration in seconds for the currently active phase."""
+        if not self._is_running:
+            raise RuntimeError("Simulation not running.")
+        traci.trafficlight.setPhaseDuration(tls_id, float(duration_sec))
+        logger.info("Traffic light '%s' phase duration set to %.1fs", tls_id, duration_sec)
+
     # --- Vehicle Telemetry ---
 
     def get_vehicle_ids(self) -> List[str]:

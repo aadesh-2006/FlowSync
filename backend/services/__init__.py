@@ -1,4 +1,9 @@
 """Services package.
 
-Contains core application and business logic for FlowSync.
+Contains application-level orchestrators and workflow services.
+FastAPI routers coordinate with services rather than driving simulation or ML directly.
 """
+
+from backend.services.flowsync_service import FlowSyncService
+
+__all__ = ["FlowSyncService"]

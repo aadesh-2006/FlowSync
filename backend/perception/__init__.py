@@ -1,9 +1,13 @@
 """Perception package.
 
-Contains vehicle detection, tracking, and traffic density extraction modules
-(YOLO detection and tracking pipeline, frame sampling, and plate reader interface).
+Contains vehicle detection, tracking, frame sampling, plate reader interface,
+and context mapping adapter.
 """
 
+from backend.perception.adapter import (
+    build_intersection_context,
+    observation_to_approach_context,
+)
 from backend.perception.detector import DEFAULT_VEHICLE_CLASSES, YOLOVehicleDetector
 from backend.perception.pipeline import TrafficPerceptionPipeline
 from backend.perception.plate_reader import PlateReaderInterface, StubPlateReader
@@ -16,4 +20,6 @@ __all__ = [
     "PlateReaderInterface",
     "StubPlateReader",
     "TrafficPerceptionPipeline",
+    "observation_to_approach_context",
+    "build_intersection_context",
 ]
