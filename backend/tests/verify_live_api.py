@@ -64,7 +64,23 @@ def main():
             data = json.loads(resp.read().decode())
             print("5. GET /api/v1/simulation/status -> Time:", data["simulation_time"], "s | Vehicles:", data["vehicle_count"], "| Phase:", data["current_phase"])
 
-        # 6. POST /api/v1/simulation/stop
+        # 6. POST /api/v1/loop/step (Deterministic stepping)
+        req_loop_step = urllib.request.Request(
+            "http://127.0.0.1:8005/api/v1/loop/step",
+            data=json.dumps({"steps": 3}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_loop_step) as resp:
+            steps_data = json.loads(resp.read().decode())
+            print("6. POST /api/v1/loop/step -> executed", len(steps_data), "steps | last action:", steps_data[-1]["action"], "| active:", steps_data[-1]["active_approach"])
+
+        # 7. GET /api/v1/loop/status
+        req_loop_status = urllib.request.Request("http://127.0.0.1:8005/api/v1/loop/status")
+        with urllib.request.urlopen(req_loop_status) as resp:
+            loop_status = json.loads(resp.read().decode())
+            print("7. GET /api/v1/loop/status -> is_running:", loop_status["is_running"], "| active_approach:", loop_status["active_approach"], "| decisions_evaluated:", loop_status["total_decisions_evaluated"])
+
+        # 8. POST /api/v1/simulation/stop
         req_stop = urllib.request.Request(
             "http://127.0.0.1:8005/api/v1/simulation/stop",
             data=json.dumps({}).encode("utf-8"),
@@ -72,7 +88,7 @@ def main():
         )
         with urllib.request.urlopen(req_stop) as resp:
             data = json.loads(resp.read().decode())
-            print("6. POST /api/v1/simulation/stop -> is_running:", data["is_running"])
+            print("8. POST /api/v1/simulation/stop -> is_running:", data["is_running"])
 
         print("\nAll live HTTP endpoint verifications PASSED successfully!")
 

@@ -60,6 +60,15 @@ class FlowSyncService:
         self.perception = perception_pipeline or TrafficPerceptionPipeline()
         self.decision_engine = decision_engine or DecisionEngine()
 
+        # Continuous Traffic Controller (Milestone 6)
+        from backend.services.continuous_controller import ContinuousTrafficController
+        self.controller = ContinuousTrafficController(
+            simulator=self.sim,
+            signal_actuator=self.actuator,
+            perception_pipeline=self.perception,
+            decision_engine=self.decision_engine,
+        )
+
         # Coherent application state
         self._lock = threading.Lock()
         self._waiting_times: Dict[ApproachId, float] = {app_id: 0.0 for app_id in VALID_APPROACHES}
@@ -80,6 +89,7 @@ class FlowSyncService:
 
             if gui != self.sim.gui:
                 self.sim = SUMOSimulator(config_path=self.config_path, gui=gui)
+                self.controller.sim = self.sim
 
             self.sim.start()
             logger.info("SUMO simulation started successfully.")
@@ -87,13 +97,52 @@ class FlowSyncService:
     def stop_simulation(self) -> None:
         """Stop and cleanly terminate the SUMO TraCI connection."""
         with self._lock:
+            if self.controller.is_running:
+                self.controller.stop_background_loop()
             if self.sim.is_running:
                 self.sim.close()
                 logger.info("SUMO simulation terminated cleanly.")
 
     def shutdown(self) -> None:
         """Application shutdown hook: release simulation resources."""
+        self.controller.stop_background_loop()
         self.stop_simulation()
+
+    # --- Continuous Loop Controls (Milestone 6) ---
+
+    def start_continuous_loop(
+        self,
+        decision_interval_sec: float = 10.0,
+        min_hold_time_sec: float = 15.0,
+        step_delay_sec: float = 0.05,
+        gui: bool = False,
+    ) -> None:
+        """Start the continuous perception-to-control loop in a managed background thread."""
+        with self._lock:
+            if self.controller.is_running:
+                logger.warning("Continuous control loop is already active.")
+                return
+
+            self.controller.config.decision_interval_sec = decision_interval_sec
+            self.controller.config.min_hold_time_sec = min_hold_time_sec
+            self.controller.config.step_delay_sec = step_delay_sec
+
+            if not self.sim.is_running:
+                self.start_simulation(gui=gui)
+
+            self.controller.start_background_loop()
+
+    def stop_continuous_loop(self) -> None:
+        """Stop the continuous background control loop."""
+        self.controller.stop_background_loop()
+
+    def get_loop_status(self):
+        """Query real-time continuous loop status and telemetry."""
+        return self.controller.get_status()
+
+    def step_continuous_loop(self, steps: int = 1):
+        """Advance the continuous control loop by N discrete simulation steps."""
+        return self.controller.run_steps(num_steps=steps)
 
     # --- Telemetry & State Queries ---
 
@@ -298,6 +347,7 @@ class FlowSyncService:
             self._last_cycle_timestamp = None
             self._history.clear()
             self.decision_engine.reset_history()
+            self.controller.reset_state()
 
     # --- Internal Helpers ---
 

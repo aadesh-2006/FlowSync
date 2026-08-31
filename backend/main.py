@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config.settings import settings
 from backend.routers.control import router as control_router
 from backend.routers.health import router as health_router
+from backend.routers.loop import router as loop_router
 from backend.routers.simulation import router as simulation_router
 from backend.routers.system import router as system_router
 from backend.services.flowsync_service import FlowSyncService
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(system_router)
     app.include_router(simulation_router)
     app.include_router(control_router)
+    app.include_router(loop_router)
 
     @app.get("/", tags=["Root"])
     async def root():

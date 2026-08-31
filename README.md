@@ -87,7 +87,7 @@ FlowSync/
 
 ---
 
-## 5. Current Setup Status (Milestones 1, 2B, 3, 4, & 5 Complete)
+## 5. Current Setup Status (Milestones 1, 2B, 3, 4, 5, & 6 Complete)
 
 - [x] **Milestone 1**: Repository structure organized, FastAPI entry point, health checks, and unit tests.
 - [x] **Milestone 2**: SUMO 1.27.1 + TraCI integration established for an 8-arm India-focused Left-Hand Traffic (LHT) simulation.
@@ -113,7 +113,14 @@ FlowSync/
   - **FastAPI Lifecycle**: Manages long-lived simulation resources cleanly across app startup and shutdown without per-request process churn.
   - **Non-Blocking Concurrency**: Heavy simulation and perception workloads run off the event loop via `asyncio.to_thread`.
   - **Operational Endpoints**: Clean RESTful routes for system status, simulation management, and step-by-step cycle execution.
-- [x] **Automated Tests**: 29 unit and integration tests passing across all layers.
+- [x] **Milestone 6 (Continuous Perception-to-Control Loop)**:
+  - **Frequency Decoupling**: Separates frame sampling (e.g. 5 FPS) from control decision intervals (e.g. every 10s of simulation time).
+  - **Signal Holding & State Machine**: Bounded green phases hold active corridors without per-frame churn; extends green if approach remains congested.
+  - **Decision Hysteresis**: Evaluates priority margins ($\ge 5.0$) before triggering corridor phase transitions.
+  - **Dynamic Traffic Adaptation**: Demonstrates corridor switching when non-active approaches surge in density.
+  - **Resilient Execution**: Gracefully absorbs transient observation drops and defaults to safe baseline timing during sustained sensor degradation.
+  - **Background Threaded Loop**: Controlled background execution with thread safety and idempotent start/stop lifecycles.
+- [x] **Automated Tests**: 41 unit and integration tests passing across all layers.
 
 ---
 
@@ -245,10 +252,52 @@ Video / Reference Frame
 | `POST` | `/api/v1/simulation/stop` | Terminate active SUMO TraCI process cleanly |
 | `POST` | `/api/v1/control/run-cycle` | Execute $N$ end-to-end adaptive control cycles |
 | `POST` | `/api/v1/control/reset` | Reset waiting times, counters, and decision history |
+| `GET` | `/api/v1/loop/status` | Real-time continuous loop status, active approach, remaining green time |
+| `POST` | `/api/v1/loop/start` | Launch continuous background perception-to-control loop thread |
+| `POST` | `/api/v1/loop/stop` | Stop continuous background control loop cleanly |
+| `POST` | `/api/v1/loop/step` | Advance continuous control loop by $N$ deterministic simulation steps |
 
 ---
 
-## 10. How to Run
+## 10. Continuous Control Loop Architecture (Milestone 6)
+
+```text
+               [ Video / Reference Ingestion ]
+                              ↓ (Perception Freq: e.g. 5 FPS via Sampler)
+             [ YOLOv8n Detection & Tracking ]
+                              ↓
+          [ Traffic Context Accumulator & Smoother ]
+                              ↓
+              [ Decision Interval Gate (e.g. 10s) ]
+                     ├── (Interval not reached) ──> [ HOLD CURRENT SIGNAL ]
+                     ↓ (Interval reached & min-hold satisfied)
+             [ Decision Engine Evaluation (PCU) ]
+                              ↓
+            [ Decision Hysteresis & Stability Filter ]
+                     ├── (Candidate == Active Approach) ──> [ EXTEND CURRENT GREEN ]
+                     ├── (Priority Margin < Threshold)  ──> [ HOLD CURRENT SIGNAL ]
+                     ↓ (Corridor Switch Required)
+             [ Safety Validation & Clearance Actuation ]
+                              ↓ (3s Yellow Clearance Phase)
+                   [ Switch Active Corridor ]
+                              ↓
+                 [ Advance Simulation Step ]
+```
+
+### Timing & Synchronization Model:
+- **Hybrid Step-Driven Timing**: Each discrete control loop tick advances SUMO simulation time by 1.0 second (`sim.step()`). Perception observations accumulate on every tick, but signal decisions are strictly evaluated at configurable intervals (e.g., every 10 seconds of simulation time).
+- **Signal Holding**: Active green allocations are guaranteed a minimum hold time (`min_hold_time_sec = 15s`) before preemption can occur, preventing rapid phase oscillations.
+- **Hysteresis Stability**: Requires a significant priority delta (`hysteresis_threshold = 5.0`) to switch corridors before the active green duration expires.
+- **Corridor Switching**: Any approved corridor change safely commands intermediate yellow clearance before activating the opposing green.
+
+---
+
+## 11. How to Run
+
+### Running the Continuous Loop Demonstration:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/run_continuous_loop_demo.py
+```
 
 ### Running the End-to-End Pipeline Demo:
 ```powershell
@@ -285,21 +334,22 @@ Video / Reference Frame
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
 ```
 
-### Running All Automated Tests (29 Tests):
+### Running All Automated Tests (41 Tests):
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 11. Future Milestones
+## 12. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
 3. [x] **Milestone 3: Perception Layer & Vehicle Tracking**
 4. [x] **Milestone 4: Decision Engine & Safety Validation Layer**
 5. [x] **Milestone 5: End-to-End Pipeline Integration & FastAPI Management**
-6. [ ] **Milestone 6: React Traffic Officer Dashboard**
+6. [x] **Milestone 6: Continuous Perception-to-Control Loop**
+7. [ ] **Milestone 7: React Traffic Officer Dashboard**
    - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
-7. [ ] **Milestone 7: Benchmark & Comparative Evaluation**
+8. [ ] **Milestone 8: Benchmark & Comparative Evaluation**
    - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).

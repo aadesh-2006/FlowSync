@@ -18,6 +18,13 @@ from backend.models.decision import (
     VehicleCounts,
 )
 from backend.models.health import HealthResponse
+from backend.models.loop import (
+    LoopConfig,
+    LoopStatusResponse,
+    RunStepsRequest,
+    StartLoopRequest,
+    StepResult,
+)
 from backend.models.perception import (
     BoundingBox,
     DetectedVehicle,
@@ -46,4 +53,9 @@ __all__ = [
     "RunCycleRequest",
     "CycleExecutionReport",
     "RunCycleResponse",
+    "LoopConfig",
+    "StepResult",
+    "LoopStatusResponse",
+    "StartLoopRequest",
+    "RunStepsRequest",
 ]
