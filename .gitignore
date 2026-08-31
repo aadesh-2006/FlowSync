@@ -90,3 +90,7 @@ runs/
 data/videos/*
 !data/videos/.gitkeep
 
+# Evaluation reports & benchmark run artifacts
+backend/evaluation/*_report.json
+*.report.json
+

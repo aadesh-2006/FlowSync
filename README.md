@@ -134,7 +134,14 @@ FlowSync/
   - **Temporal Consensus Stabilization**: Multi-frame voting requires consistent observations to confirm plates; isolated noisy frames do not overwrite confirmed readings.
   - **Vehicle Counting Guarantee**: Plate detection failure NEVER drops a vehicle or reduces traffic volume counts.
   - **Traffic Control Decoupling**: Plate strings do not directly trigger signal decisions.
-- [x] **Automated Tests**: 63 unit and integration tests passing across all layers.
+- [x] **Milestone 9 (Dataset & Perception Evaluation Framework)**:
+  - **Reproducible Baseline**: Evaluates baseline pretrained models BEFORE considering fine-tuning.
+  - **Strict No-Fake-Metrics Rule**: Unannotated tasks are explicitly reported as `NOT EVALUATED`.
+  - **Standard Detection Metrics**: Evaluates IoU, True Positives, False Positives, False Negatives, Precision, Recall, and F1 aggregate and per-class (`car`, `motorcycle`, `bus`, `truck`).
+  - **Decoupled OCR Evaluation**: Measures OCR exact-match and character-level edit distance separately from regex format normalization.
+  - **Dual Evaluation Mode**: Supports deterministic fixture verification (labeled `FIXTURE_VERIFICATION`) and real-scene evaluation (`REAL_BASELINE`).
+  - **Machine-Readable Reports**: Automatically serializes structured execution summaries to JSON.
+- [x] **Automated Tests**: 74 unit and integration tests passing across all layers.
 
 ---
 
@@ -380,7 +387,54 @@ Video / Reference Frame
 
 ---
 
-## 13. How to Run
+## 13. Dataset & Perception Evaluation Framework (Milestone 9)
+
+```text
+               [ Labelled Dataset / Ground Truth Samples ]
+                                      ↓
+                         [ EvaluationRunner Orchestrator ]
+                                      ↓
+                        [ FlowSync Perception Pipeline ]
+                                      ↓
+                   [ Predicted Bounding Boxes & Classes ]
+                                      ↓
+                  [ Greedy IoU Bounding Box Matching ]
+                                      ↓
+          ┌───────────────────────────┼───────────────────────────┐
+          ↓                           ↓                           ↓
+ [ Detection Metrics ]      [ OCR & Plate Metrics ]     [ Emergency Metrics ]
+ (Precision, Recall, F1)   (Exact-Match & Char Acc)    (Type & Light Accuracy)
+          ↓                           ↓                           ↓
+          └───────────────────────────┼───────────────────────────┘
+                                      ↓
+                     [ Machine-Readable JSON Report ]
+                                      +
+                     [ Human-Readable ASCII Summary ]
+```
+
+### Core Architecture & Evaluation Rules:
+- **Baseline Before Fine-Tuning**: Quantitatively measures the pretrained models first to discover where the baseline performs poorly before undertaking expensive model training.
+- **Strict No-Fake-Metrics Rule**: Tasks without valid ground truth (e.g. tracking re-identification or emergency beacon states in general vehicle datasets) are explicitly recorded as `NOT EVALUATED`. FlowSync never fabricates metrics.
+- **Metric Definitions**:
+  - **IoU Calculation**: Intersection over Union with configurable matching thresholds (default $\text{IoU} \ge 0.50$).
+  - **Detection**: True Positives (TP), False Positives (FP), False Negatives (FN), Precision, Recall, and harmonic F1 score calculated overall and per vehicle class (`car`, `motorcycle`, `bus`, `truck`).
+  - **OCR**: Exact-match string accuracy and Levenshtein character-level similarity evaluated separately from regex normalization.
+  - **Emergency Perception**: Independently evaluates vehicle-type classification, beacon light-state classification (`ON`, `OFF`, `UNKNOWN`), and final preemption decision F1.
+- **Data Leakage Precautions**: Prohibits random frame-level splitting across adjacent video sequences; mandates scene-level and video-level train/val/test isolation.
+- **Indian Traffic Datasets Considered**:
+  - *IDD (India Driving Dataset)*: Realistic Indian unstructured traffic, diverse vehicle forms (tempos, auto-rickshaws, customized buses), and non-standard lane adherence.
+  - *AutoNue*: High-density traffic scenes and varying illumination.
+  - *Indian Plate / HSRP Datasets*: Multi-state fonts, two-line plates, and high-security holograms.
+  - *Limitation*: No public dataset contains synchronized emergency-light ON/OFF labels; future emergency fine-tuning requires custom domain annotations.
+
+---
+
+## 14. How to Run
+
+### Running the Perception Evaluation Framework Demo:
+```powershell
+& "backend\.venv\Scripts\python.exe" backend/evaluation/run_evaluation_demo.py
+```
 
 ### Running the Number Plate Perception Demonstration:
 ```powershell
@@ -432,14 +486,14 @@ Video / Reference Frame
 & "backend\.venv\Scripts\python.exe" backend/simulation/run_simulation.py --gui
 ```
 
-### Running All Automated Tests (63 Tests):
+### Running All Automated Tests (74 Tests):
 ```powershell
 & "backend\.venv\Scripts\python.exe" -m unittest discover -s backend/tests
 ```
 
 ---
 
-## 14. Future Milestones
+## 15. Future Milestones
 
 1. [x] **Milestone 1: Project Foundation & Architecture**
 2. [x] **Milestone 2: Simulation Environment & TraCI Integration (India LHT)**
@@ -449,7 +503,8 @@ Video / Reference Frame
 6. [x] **Milestone 6: Continuous Perception-to-Control Loop**
 7. [x] **Milestone 7: Emergency Vehicle & Light Perception**
 8. [x] **Milestone 8: Number Plate Perception & Vehicle-Plate Association**
-9. [ ] **Milestone 9: React Traffic Officer Dashboard**
-   - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
-10. [ ] **Milestone 10: Benchmark & Comparative Evaluation**
+9. [x] **Milestone 9: Dataset & Perception Evaluation Framework**
+10. [ ] **Milestone 10: React Traffic Officer Dashboard**
+    - Real-time web dashboard displaying intersection telemetry, camera feeds, and manual officer overrides.
+11. [ ] **Milestone 11: Benchmark & Comparative Evaluation**
     - Quantitative evaluation comparing FlowSync adaptive control against static baseline timing (throughput, queue length, average delay).
